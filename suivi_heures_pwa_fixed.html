@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi heures</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6fb; color: #111827; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px; }
+    h1 { margin-bottom: 6px; }
+    .muted { color: #6b7280; margin-top: 0; }
+    .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    .grid { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .grid-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .grid-6 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    input, select, button { font: inherit; }
+    input[type="date"], input[type="month"], input[type="time"], input[type="text"], input[type="number"], select {
+      width: 100%; padding: 11px 12px; border: 1px solid #d1d5db; border-radius: 12px; box-sizing: border-box; background: white;
+    }
+    button { border: none; border-radius: 12px; padding: 11px 14px; cursor: pointer; font-weight: 700; }
+    .btn-primary { background: #111827; color: white; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    .btn-danger { background: #b91c1c; color: white; }
+    .btn-small { padding: 8px 10px; border-radius: 10px; }
+    .summary { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .small { font-size: 12px; color: #6b7280; }
+    .dark { background: #111827; color: white; }
+    .dark .small { color: #cbd5e1; }
+    .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+    tr:hover { background: #f9fafb; }
+    .right { text-align: right; }
+    .warn { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 12px; }
+    .info { color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px; }
+    .success { color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px; }
+    .dangerbox { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px; }
+    .chip { display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; background:#eef2ff; }
+    .chip.bad { background:#fee2e2; color:#991b1b; }
+    .chip.good { background:#dcfce7; color:#166534; }
+    @media (max-width: 640px) {
+      .summary { font-size: 22px; }
+      table { font-size: 12px; }
+      th, td { padding: 8px 4px; }
+    }
+  </style>
+
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Suivi heures" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+</head>
+<body>
+<div class="container">
+  <h1>Suivi mi-temps thérapeutique</h1>
+  <p class="muted">Version complète avec quota mensuel, types de jour, heures modifiables et cycle automatique grande/petite semaine.</p>
+
+  <div class="card">
+    <div class="grid grid-6">
+      <div>
+        <label>Mois suivi</label>
+        <input type="month" id="selectedMonth">
+      </div>
+      <div>
+        <label>Base mensuelle temps plein (h)</label>
+        <input type="number" id="fullTimeBase" step="0.01" value="151.67">
+      </div>
+      <div>
+        <label>Taux thérapeutique (%)</label>
+        <input type="number" id="workRate" step="1" value="50">
+      </div>
+      <div>
+        <label>Journée pleine référence</label>
+        <input type="text" id="fullDayText" value="07:10">
+      </div>
+      <div>
+        <label>Demi-journée référence</label>
+        <input type="text" id="halfDayText" value="03:35">
+      </div>
+      <div>
+        <label>Date repère cycle</label>
+        <input type="date" id="cycleRefDate" value="2026-04-07">
+      </div>
+    </div>
+    <div class="grid grid-2" style="margin-top:12px;">
+      <div>
+        <label>Semaine du repère</label>
+        <select id="cycleRefType">
+          <option value="small">Petite semaine</option>
+          <option value="large">Grande semaine</option>
+        </select>
+      </div>
+      <div class="info">
+        <strong>Cycle automatique</strong><br>
+        Petite semaine = lundi + mercredi<br>
+        Grande semaine = lundi + mercredi + vendredi
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid grid-2">
+      <div>
+        <label>Date</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label>Type de jour</label>
+        <select id="dayType">
+          <option value="work">Travail</option>
+          <option value="conge_full">Congé journée</option>
+          <option value="conge_half">Congé demi-journée</option>
+          <option value="ferie">Férié</option>
+        </select>
+      </div>
+      <div>
+        <label>Embauche matin</label>
+        <input type="time" id="d1" value="07:00">
+      </div>
+      <div>
+        <label>Débauche matin</label>
+        <input type="time" id="f1" value="12:00">
+      </div>
+      <div>
+        <label>Retour</label>
+        <input type="time" id="d2" value="12:45">
+      </div>
+      <div>
+        <label>Débauche soir</label>
+        <input type="time" id="f2" value="14:55">
+      </div>
+      <div>
+        <label>Note</label>
+        <input type="text" id="note" placeholder="Observation éventuelle">
+      </div>
+      <div>
+        <label>Total calculé journée</label>
+        <div id="liveDayTotal" style="padding:11px 12px;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb;font-weight:700;">07:10</div>
+      </div>
+    </div>
+    <div class="inline" style="margin-top:12px;">
+      <button class="btn-primary" onclick="saveEntry()">Enregistrer la journée</button>
+      <button class="btn-secondary" onclick="applyPreset('full')">Remplir journée pleine</button>
+      <button class="btn-secondary" onclick="applyPreset('half')">Remplir demi-journée</button>
+      <button class="btn-secondary" onclick="resetForm()">Nouveau</button>
+      <button class="btn-danger" onclick="clearAll()">Tout effacer</button>
+    </div>
+  </div>
+
+  <div class="grid grid-4">
+    <div class="card">
+      <div class="small">Quota mensuel exigible</div>
+      <div class="summary" id="quotaMonth">00:00</div>
+    </div>
+    <div class="card">
+      <div class="small">Heures faites sur le mois</div>
+      <div class="summary" id="doneMonth">00:00</div>
+    </div>
+    <div class="card">
+      <div class="small">Jours théoriques du cycle</div>
+      <div class="summary" id="theoreticalDays">0</div>
+    </div>
+    <div class="card dark">
+      <div class="small">Reste exigible</div>
+      <div class="summary" id="remainingMonth">00:00</div>
+    </div>
+  </div>
+
+  <div class="grid grid-4">
+    <div class="card">
+      <div class="small">Journées pleines faites</div>
+      <div class="summary" id="fullDaysDone">0</div>
+    </div>
+    <div class="card">
+      <div class="small">Demi-journées faites</div>
+      <div class="summary" id="halfDaysDone">0</div>
+    </div>
+    <div class="card">
+      <div class="small">Jours saisis</div>
+      <div class="summary" id="entriesCount">0</div>
+    </div>
+    <div class="card">
+      <div class="small">Écart quota vs fait</div>
+      <div class="summary" id="deltaMonth">00:00</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card info">
+      <strong>Reste en journées</strong>
+      <div style="margin-top:8px;font-size:22px;font-weight:700;" id="remainingDaysText">0 journée</div>
+      <div class="small" style="margin-top:8px;">Calculé à partir de 7h10 et 3h35 pour une lecture pratique du reste à faire.</div>
+    </div>
+    <div class="card" id="cycleStatusBox">
+      Statut du cycle : en attente de date.
+    </div>
+  </div>
+
+  <div class="card warn" id="statusBox">
+    Statut du mois : en attente de calcul.
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Historique du mois sélectionné</h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Jour</th>
+            <th>Semaine</th>
+            <th>Cycle</th>
+            <th>Type</th>
+            <th>Heures</th>
+            <th>Total compté</th>
+            <th>Note</th>
+            <th class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "mtt_tracker_v4";
+const CFG_KEY = "mtt_tracker_cfg_v4";
+let editingId = null;
+
+function toMinutes(h) {
+  if (!h || !h.includes(":")) return 0;
+  const [a,b] = h.split(":").map(Number);
+  return a * 60 + b;
+}
+function toHHMM(total) {
+  const safe = Math.max(0, Math.round(total || 0));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+}
+function fromDecimalHoursToMinutes(v) {
+  return Math.round((parseFloat(v || 0)) * 60);
+}
+function escapeHtml(str) {
+  return String(str || "")
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;");
+}
+function getEntryMonth(entry) {
+  return (entry.date || "").slice(0,7);
+}
+function weekdayFrench(dateStr) {
+  const d = new Date(dateStr + "T12:00:00");
+  return ["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][d.getDay()];
+}
+function isoWeekStart(dateStr){
+  const d = new Date(dateStr + "T12:00:00");
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(12,0,0,0);
+  return d;
+}
+function daysBetween(a, b){
+  return Math.round((a - b) / (1000 * 60 * 60 * 24));
+}
+function getCycleInfo(dateStr){
+  if (!dateStr || !cycleRefDate.value) return {weekType:"?", dayAllowed:false, dayLabel:"?", weekOffset:0};
+  const ref = isoWeekStart(cycleRefDate.value);
+  const cur = isoWeekStart(dateStr);
+  const diffDays = daysBetween(cur, ref);
+  const diffWeeks = Math.floor(diffDays / 7);
+  const refIsSmall = cycleRefType.value === "small";
+  const evenWeekIsSmall = refIsSmall;
+  const isSmall = (Math.abs(diffWeeks) % 2 === 0) ? evenWeekIsSmall : !evenWeekIsSmall;
+  const weekType = isSmall ? "petite" : "grande";
+  const d = new Date(dateStr + "T12:00:00");
+  const wd = d.getDay();
+  let allowed = false;
+  if (weekType === "petite") allowed = (wd === 1 || wd === 3);
+  else allowed = (wd === 1 || wd === 3 || wd === 5);
+  return {
+    weekType,
+    dayAllowed: allowed,
+    dayLabel: weekdayFrench(dateStr),
+    weekOffset: diffWeeks
+  };
+}
+function countCycleDaysInMonth(monthStr){
+  if (!monthStr) return 0;
+  const [year, month] = monthStr.split("-").map(Number);
+  const lastDay = new Date(year, month, 0).getDate();
+  let count = 0;
+  for (let day = 1; day <= lastDay; day++) {
+    const ds = year + "-" + String(month).padStart(2,"0") + "-" + String(day).padStart(2,"0");
+    if (getCycleInfo(ds).dayAllowed) count++;
+  }
+  return count;
+}
+function calcWorkedMinutes(entry) {
+  return Math.max(0, toMinutes(entry.f1) - toMinutes(entry.d1)) + Math.max(0, toMinutes(entry.f2) - toMinutes(entry.d2));
+}
+function calcCountedMinutes(entry) {
+  if (entry.dayType === "conge_full") return toMinutes(fullDayText.value);
+  if (entry.dayType === "conge_half") return toMinutes(halfDayText.value);
+  if (entry.dayType === "ferie") return 0;
+  return calcWorkedMinutes(entry);
+}
+function getRemainingDaysText(remaining) {
+  const full = toMinutes(fullDayText.value);
+  const half = toMinutes(halfDayText.value);
+  if (remaining <= 0) return "0 journée";
+  let fullDays = Math.floor(remaining / full);
+  let rest = remaining - (fullDays * full);
+  let halfDays = 0;
+  if (rest >= half) {
+    halfDays = 1;
+  }
+  let parts = [];
+  if (fullDays > 0) parts.push(fullDays + (fullDays > 1 ? " journées" : " journée"));
+  if (halfDays > 0) parts.push("1 demi-journée");
+  if (parts.length === 0) parts.push("moins d'une demi-journée");
+  return parts.join(" + ");
+}
+function loadEntries() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+function saveEntries(entries) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+function saveConfig() {
+  const cfg = {
+    selectedMonth: selectedMonth.value,
+    fullTimeBase: fullTimeBase.value,
+    workRate: workRate.value,
+    fullDayText: fullDayText.value,
+    halfDayText: halfDayText.value,
+    cycleRefDate: cycleRefDate.value,
+    cycleRefType: cycleRefType.value
+  };
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+}
+function loadConfig() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+    if (cfg.selectedMonth) selectedMonth.value = cfg.selectedMonth;
+    if (cfg.fullTimeBase) fullTimeBase.value = cfg.fullTimeBase;
+    if (cfg.workRate) workRate.value = cfg.workRate;
+    if (cfg.fullDayText) fullDayText.value = cfg.fullDayText;
+    if (cfg.halfDayText) halfDayText.value = cfg.halfDayText;
+    if (cfg.cycleRefDate) cycleRefDate.value = cfg.cycleRefDate;
+    if (cfg.cycleRefType) cycleRefType.value = cfg.cycleRefType;
+  } catch {}
+}
+function currentMonthString() {
+  const now = new Date();
+  return now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0");
+}
+function updateLiveDayTotal() {
+  const entry = getFormData();
+  const total = calcCountedMinutes(entry);
+  liveDayTotal.textContent = toHHMM(total);
+  updateCycleStatus(entry.date, entry.dayType);
+}
+function applyPreset(type) {
+  if (type === "full") {
+    dayType.value = "work";
+    d1.value = "07:00"; f1.value = "12:00"; d2.value = "12:45"; f2.value = "14:55";
+  } else if (type === "half") {
+    dayType.value = "work";
+    d1.value = "07:00"; f1.value = "10:35"; d2.value = "00:00"; f2.value = "00:00";
+  }
+  updateLiveDayTotal();
+}
+function getFormData() {
+  return {
+    id: editingId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())),
+    date: date.value,
+    dayType: dayType.value,
+    d1: d1.value,
+    f1: f1.value,
+    d2: d2.value,
+    f2: f2.value,
+    note: note.value.trim()
+  };
+}
+function updateCycleStatus(dateStr, dayTypeValue){
+  if (!dateStr) {
+    cycleStatusBox.className = "card";
+    cycleStatusBox.textContent = "Statut du cycle : en attente de date.";
+    return;
+  }
+  const info = getCycleInfo(dateStr);
+  const typeLabel = info.weekType === "petite" ? "Petite semaine" : "Grande semaine";
+  if (info.dayAllowed) {
+    cycleStatusBox.className = "card success";
+    cycleStatusBox.innerHTML = "<strong>" + typeLabel + "</strong><br>Le " + info.dayLabel.toLowerCase() + " est autorisé dans ton cycle.";
+  } else {
+    if (dayTypeValue === "ferie") {
+      cycleStatusBox.className = "card info";
+      cycleStatusBox.innerHTML = "<strong>" + typeLabel + "</strong><br>Jour hors cycle, mais tu l'enregistres comme férié donc il comptera à 0.";
+    } else {
+      cycleStatusBox.className = "card dangerbox";
+      cycleStatusBox.innerHTML = "<strong>" + typeLabel + "</strong><br>Attention : le " + info.dayLabel.toLowerCase() + " est hors cycle.";
+    }
+  }
+}
+function saveEntry() {
+  const entry = getFormData();
+  if (!entry.date) {
+    alert("Il faut saisir une date.");
+    return;
+  }
+  const cycle = getCycleInfo(entry.date);
+  if (!cycle.dayAllowed && entry.dayType !== "ferie") {
+    const ok = confirm("Ce jour est hors cycle (" + cycle.weekType + " semaine). Voulez-vous vraiment l'enregistrer ?");
+    if (!ok) return;
+  }
+
+  const entries = loadEntries();
+  const idx = entries.findIndex(e => e.id === entry.id);
+  if (idx >= 0) {
+    entries[idx] = entry;
+  } else {
+    const sameDate = entries.findIndex(e => e.date === entry.date);
+    if (sameDate >= 0) {
+      if (!confirm("Une journée existe déjà à cette date. La remplacer ?")) return;
+      entry.id = entries[sameDate].id;
+      entries[sameDate] = entry;
+    } else {
+      entries.push(entry);
+    }
+  }
+  entries.sort((a,b) => a.date.localeCompare(b.date));
+  saveEntries(entries);
+  editingId = null;
+  resetForm(false);
+  render();
+}
+function editEntry(id) {
+  const entry = loadEntries().find(e => e.id === id);
+  if (!entry) return;
+  editingId = id;
+  date.value = entry.date || "";
+  dayType.value = entry.dayType || "work";
+  d1.value = entry.d1 || "07:00";
+  f1.value = entry.f1 || "12:00";
+  d2.value = entry.d2 || "12:45";
+  f2.value = entry.f2 || "14:55";
+  note.value = entry.note || "";
+  updateLiveDayTotal();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function deleteEntry(id) {
+  if (!confirm("Supprimer cette journée ?")) return;
+  saveEntries(loadEntries().filter(e => e.id !== id));
+  render();
+}
+function resetForm(clearEdit = true) {
+  if (clearEdit) editingId = null;
+  date.value = "";
+  note.value = "";
+  dayType.value = "work";
+  d1.value = "07:00"; f1.value = "12:00"; d2.value = "12:45"; f2.value = "14:55";
+  updateLiveDayTotal();
+}
+function clearAll() {
+  if (!confirm("Tout effacer ?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  render();
+  resetForm();
+}
+function render() {
+  saveConfig();
+  const entries = loadEntries();
+  const month = selectedMonth.value;
+  const monthEntries = entries.filter(e => getEntryMonth(e) === month);
+
+  historyBody.innerHTML = "";
+
+  let doneMinutes = 0;
+  let fullCount = 0;
+  let halfCount = 0;
+
+  monthEntries.forEach(entry => {
+    const total = calcCountedMinutes(entry);
+    const cycle = getCycleInfo(entry.date);
+    doneMinutes += total;
+
+    if (entry.dayType === "conge_full") fullCount++;
+    if (entry.dayType === "conge_half") halfCount++;
+    if (entry.dayType === "work" && total >= toMinutes(fullDayText.value) - 5) fullCount++;
+    if (entry.dayType === "work" && total >= toMinutes(halfDayText.value) - 5 && total < toMinutes(fullDayText.value) - 5) halfCount++;
+
+    let typeLabel = "Travail";
+    if (entry.dayType === "conge_full") typeLabel = "Congé journée";
+    if (entry.dayType === "conge_half") typeLabel = "Congé demi-journée";
+    if (entry.dayType === "ferie") typeLabel = "Férié";
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${entry.date}</td>
+      <td>${weekdayFrench(entry.date)}</td>
+      <td>${cycle.weekType}</td>
+      <td>${cycle.dayAllowed ? '<span class="chip good">dans cycle</span>' : '<span class="chip bad">hors cycle</span>'}</td>
+      <td><span class="chip">${typeLabel}</span></td>
+      <td>${entry.d1}-${entry.f1}<br>${entry.d2}-${entry.f2}</td>
+      <td><strong>${toHHMM(total)}</strong></td>
+      <td>${escapeHtml(entry.note || "")}</td>
+      <td class="right">
+        <button class="btn-secondary btn-small" onclick="editEntry('${entry.id}')">Modifier</button>
+        <button class="btn-danger btn-small" onclick="deleteEntry('${entry.id}')">Supprimer</button>
+      </td>
+    `;
+    historyBody.appendChild(tr);
+  });
+
+  const quotaMinutes = Math.round(fromDecimalHoursToMinutes(fullTimeBase.value) * ((parseFloat(workRate.value) || 0) / 100));
+  const theoretical = countCycleDaysInMonth(month);
+  const remaining = Math.max(0, quotaMinutes - doneMinutes);
+  const delta = doneMinutes - quotaMinutes;
+
+  quotaMonth.textContent = toHHMM(quotaMinutes);
+  doneMonth.textContent = toHHMM(doneMinutes);
+  remainingMonth.textContent = toHHMM(remaining);
+  deltaMonth.textContent = (delta >= 0 ? "+" : "-") + toHHMM(Math.abs(delta));
+  theoreticalDays.textContent = theoretical;
+  fullDaysDone.textContent = fullCount;
+  halfDaysDone.textContent = halfCount;
+  entriesCount.textContent = monthEntries.length;
+  remainingDaysText.textContent = getRemainingDaysText(remaining);
+
+  if (doneMinutes < quotaMinutes) {
+    statusBox.textContent = "Statut du mois : il reste " + toHHMM(remaining) + " à effectuer pour atteindre ton exigible mensuel.";
+  } else if (doneMinutes === quotaMinutes) {
+    statusBox.textContent = "Statut du mois : quota mensuel atteint exactement.";
+  } else {
+    statusBox.textContent = "Statut du mois : quota dépassé de " + toHHMM(doneMinutes - quotaMinutes) + ".";
+  }
+
+  updateCycleStatus(date.value, dayType.value);
+}
+
+if (!selectedMonth.value) selectedMonth.value = currentMonthString();
+loadConfig();
+if (!selectedMonth.value) selectedMonth.value = currentMonthString();
+
+["selectedMonth","fullTimeBase","workRate","fullDayText","halfDayText","cycleRefDate","cycleRefType","date","dayType","d1","f1","d2","f2","note"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    updateLiveDayTotal();
+    render();
+  });
+});
+
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(()=>{}); }
+updateLiveDayTotal();
+render();
+</script>
+</body>
+</html>
